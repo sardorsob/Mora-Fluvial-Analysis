@@ -10,6 +10,7 @@ This folder holds the additional conditional calculations and the current combin
 - **Check K, dose and pulse area** in the [working estimates](working_estimates.csv) or [selected estimates](../discharge_analysis/tables/discharge_estimates.csv). The combined table's `source_table` field tells you which one to use.
 - **Check a dose assumption or compare alternatives** in the [working parameters](working_parameters.csv) and [scenario estimates](scenario_estimates.csv).
 - **Read fewer columns** in the [compact tables](../reader_tables/README.md).
+- **Review downstream conductivity** in the [Longmire atlas](figures/downstream/longmire_downstream_atlas.pdf).
 
 ## How the CSVs fit together
 

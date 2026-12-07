@@ -10,6 +10,10 @@ Start with the [compact reader tables](reader_tables/README.md) for release resu
 
 The `discharge_analysis/` folder preserves the selected-run baseline. Its tables and pulse plots do **not** include the 22 later working estimates: “No selected Q” there can coexist with a conditional Q in `discharge_scenarios/`. The [current pulse plots](discharge_scenarios/figures/by_trial/) contain both selected and working estimates in one place; their [recording/channel index](discharge_scenarios/figures/figure_index.csv) identifies the source of each value.
 
+## Results layout
+
+Use the named folders for the [current estimates and figures](discharge_scenarios/README.md), [baseline analysis](discharge_analysis/README.md), [calibration results](calibrations/README.md), and [compact tables](reader_tables/README.md). Place new reader-facing outputs with the analysis they describe. Dated run folders remain where manifests cite them. Historical local parser and reconciliation runs are grouped under the ignored `run_archive/record_preparation/` folder.
+
 ## Graphs
 
 [Compare trials on the same field day](discharge_scenarios/figures/by_day/). Start with [Nisqually, October 4](discharge_scenarios/figures/by_day/nisq_2026-10-04_trials.png) or [Paradise, September 1](discharge_scenarios/figures/by_day/par_2026-09-01_trials.png). The panels use shared scales within each conductivity channel.
@@ -33,6 +37,8 @@ The [77 current pulse plots](discharge_scenarios/figures/by_trial/) include 16 s
 The [figure run record](discharge_scenarios/figures/run_info.json) pins the source data and outputs. See the [reproduction command](../../docs/getting_started.md#regenerate-the-current-discharge-graphs).
 
 ## Downstream monitoring
+
+The [Longmire downstream atlas](discharge_scenarios/figures/downstream/longmire_downstream_atlas.pdf) shows 17 experimental releases across eight 2025 field dates. It includes ten session comparisons, a closer look at the August 8 candidate pair, and an idealized sketch of tracer dispersion. The recorded traces use each logger's own clock and conductivity units. The five provisional associations still need verified station order and clock alignment.
 
 The [recording audit](discharge_scenarios/figures/downstream/recording_audit.csv) covers 17 candidate source files, including the two native formats of one Aqua TROLL record. Workbook sessions use the dates and times inside the measurements. The table flags repeated samples from earlier sessions and one unsupported file. The role column records filename evidence. Blank reach and release fields identify associations still awaiting field evidence.
 
