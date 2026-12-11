@@ -79,6 +79,26 @@ class HammerPairTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 2)
         self.assertIn(message, stderr.getvalue())
 
+    def test_end_to_end_defaults_preserve_source_indices_and_negative_lag(self):
+        for path, station, offset, delay in (
+            (self.original, "ORIG", 0, 0), (self.calibration, "CAL", 5, 4)
+        ):
+            trace = make_trace(station, START_NS + offset * MS, length=8000)
+            trace.data[:] = np.random.default_rng(402).integers(-3, 4, size=len(trace))
+            for i in (2000, 5000):
+                first = i + delay - offset
+                trace.data[first:first + 8] = 15
+                trace.data[first + 8:first + 108] = (
+                    500 * np.sin(2 * np.pi * .05 * np.arange(100))
+                ).astype(np.int32)
+            trace.write(str(path), format="MSEED")
+        self.pairs.main([*self.argv, "--max-delay-ms", "4"])
+        rows = self.read_output()
+        self.assertEqual([int(r["source_sample_index"]) for r in rows], [2000, 5000, 1999, 4999])
+        self.assertEqual([r["pair_id"] for r in rows], ["1", "2", "1", "2"])
+        self.assertTrue(all(int(r["lag_ns"]) == -4 * MS for r in rows))
+        self.assertTrue(all(r["refinement_status"] == "onset" for r in rows))
+
     def test_export_preserves_unpaired_rows_inclusive_bound_and_lag_sign(self):
         with patch.object(self.pairs, "pick", side_effect=self.proposals):
             self.pairs.main([*self.argv, "--max-delay-ms", "2"])

@@ -10,15 +10,15 @@ import numpy as np
 class Config:
     """Times are integer samples (milliseconds at 1 kHz). Ratios are unitless."""
 
-    low_hz: float = 30
-    high_hz: float = 80
+    low_hz: float = 15
+    high_hz: float = 150
     sta_ms: int = 20
     lta_ms: int = 1000
     trigger_on: float = 12
     trigger_off: float = 6
     spacing_ms: int = 1000
-    min_contrast: float = 4
-    onset_sigma: float = 4
+    min_contrast: float = 10
+    onset_sigma: float = 3
 
     def __post_init__(self):
         if not all(type(v) in (int, float) and math.isfinite(v) for v in vars(self).values()):

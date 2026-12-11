@@ -47,6 +47,7 @@ clipping functions with base R.
 
 ```sh
 python -m unittest discover -s tests -p 'test_fluvial_*.py' -v
+python -m unittest discover -s tests -p 'test_hammer*.py' -v
 Rscript tests/test_fluvial_r.R
 ```
 
@@ -71,6 +72,23 @@ The Welch helper accepts one merged trace, its instrument response, and a freque
 The local R spectrogram uses the estimator's frequency bins in Hz. It retains
 the legacy `stats::spectrum` power scaling and leaves windows with missing
 samples blank.
+
+### Pick hammer arrivals from two recordings
+
+Run the [offline picker](scripts/processing/hammer_pairs.py) from the repository root with ObsPy installed. Supply the original receiver first, the calibration receiver second and a new CSV path in an existing directory.
+
+```sh
+python -m fluvial_seismology.scripts.processing.hammer_pairs \
+  path/to/original.mseed path/to/calibration.mseed proposals.csv
+```
+
+Each file must contain one continuous 1,000 Hz trace. The two channels need distinct IDs, aligned sample grids and more than one second of shared data. Use full recordings. The picker processes only the overlap, tapers the outer 5% at each end and needs background before a strike. Closely spaced hits and weak arrivals can be missed.
+
+The [default settings](scripts/processing/hammer_picker.py) come from a small hammer pilot. Each receiver independently uses a 15–150 Hz zero-phase filter and STA/LTA (20 and 1,000 ms, thresholds 12 and 6, triggers more than one second apart). A local amplitude check requires RMS contrast of at least 10 against the preceding background. From 120 ms before the trigger to 160 ms after it, the picker looks for the first three consecutive raw samples at least three background standard deviations from the background mean. To change settings, pass `--config path/to/settings.json` with a JSON object such as `{"onset_sigma": 4}`.
+
+Review `refinement_status` before using a time. An `onset` is a proposed receiver arrival. For `edge`, `flat_reference` or `unresolved`, the CSV keeps the trigger time for inspection. The zero-based sample index refers to the full source file identified by its SHA-256. Read `utc_ns` and `trigger_ns` as integer UTC nanoseconds since the Unix epoch to preserve precision.
+
+By default the CSV contains independent picks. If the field setup supports a delay bound, add `--max-delay-ms` followed by that value. Only mutually unique neighbors within the inclusive bound receive a pair ID. **CSV lag is original minus calibration** in nanoseconds. A positive value means the original receiver recorded the later arrival. Verify the pairing, clocks and waveforms before interpreting a lag. The CSV does not establish the impact time, source position or wave phase.
 
 ### Review hammer arrival pairs
 
