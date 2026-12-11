@@ -15,13 +15,13 @@ class Config:
     high_hz: float = 150
     sta_ms: int = 20
     lta_ms: int = 1000
-    trigger_on: float = 12
-    trigger_off: float = 6
+    trigger_on: float = 8
+    trigger_off: float = 4.0
     spacing_ms: int = 1000
-    min_contrast: float = 10
-    onset_sigma: float = 3
-    confirmation_sigma: float = 0
-    rank_by_contrast: bool = False
+    min_contrast: float = 14
+    onset_sigma: float = 2
+    confirmation_sigma: float = 5
+    rank_by_contrast: bool = True
 
     def __post_init__(self):
         if type(self.rank_by_contrast) is not bool:

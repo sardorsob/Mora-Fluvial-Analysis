@@ -147,7 +147,14 @@ def main(argv=None):
         parser.error(f"output already exists: {args.output}")
 
     try:
-        config = Config(**json.loads(args.config.read_text())) if args.config else Config()
+        settings = json.loads(args.config.read_text()) if args.config else {}
+        # The complete original nine-field export must replay its original algorithm.
+        if isinstance(settings, dict) and settings.keys() == {
+            "low_hz", "high_hz", "sta_ms", "lta_ms", "trigger_on", "trigger_off",
+            "spacing_ms", "min_contrast", "onset_sigma",
+        }:
+            settings.update(rank_by_contrast=False, confirmation_sigma=0)
+        config = Config(**settings)
         original, original_sha = _read_source(args.original)
         calibration, calibration_sha = _read_source(args.calibration)
         (original, calibration), offsets = _trim_shared(original, calibration)

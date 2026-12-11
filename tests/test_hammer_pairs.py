@@ -4,6 +4,7 @@ import contextlib
 import csv
 import hashlib
 import io
+import json
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -78,6 +79,18 @@ class HammerPairTests(unittest.TestCase):
             self.pairs.main(argv)
         self.assertEqual(caught.exception.code, 2)
         self.assertIn(message, stderr.getvalue())
+
+    def test_complete_legacy_settings_preserve_original_processing(self):
+        settings = dict(low_hz=15, high_hz=150, sta_ms=20, lta_ms=1000,
+                        trigger_on=12, trigger_off=6, spacing_ms=1000,
+                        min_contrast=10, onset_sigma=3)
+        path = self.output.with_suffix(".json")
+        path.write_text(json.dumps(settings))
+        with patch.object(self.pairs, "pick", return_value=[]) as picker:
+            self.pairs.main([*self.argv, "--config", str(path)])
+        cfg = picker.call_args.args[1]
+        self.assertFalse(cfg.rank_by_contrast)
+        self.assertEqual(cfg.confirmation_sigma, 0)
 
     def test_end_to_end_defaults_preserve_source_indices_and_negative_lag(self):
         for path, station, offset, delay in (
