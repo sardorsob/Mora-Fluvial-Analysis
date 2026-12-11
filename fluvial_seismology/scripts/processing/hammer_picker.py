@@ -1,6 +1,7 @@
 """Offline, single-receiver hammer proposals from continuous 1 kHz data."""
 
-from dataclasses import dataclass
+from bisect import bisect_left
+from dataclasses import dataclass, field
 import math
 
 import numpy as np
@@ -19,10 +20,17 @@ class Config:
     spacing_ms: int = 1000
     min_contrast: float = 10
     onset_sigma: float = 3
+    confirmation_sigma: float = 0
+    rank_by_contrast: bool = False
 
     def __post_init__(self):
-        if not all(type(v) in (int, float) and math.isfinite(v) for v in vars(self).values()):
+        if type(self.rank_by_contrast) is not bool:
+            raise ValueError("rank_by_contrast must be boolean.")
+        if not all(type(v) in (int, float) and math.isfinite(v)
+                   for k, v in vars(self).items() if k != "rank_by_contrast"):
             raise ValueError("Picker settings must be finite numbers.")
+        if self.confirmation_sigma < 0:
+            raise ValueError("confirmation_sigma must be nonnegative.")
         if not 0 < self.low_hz < self.high_hz < 500:
             raise ValueError("Require 0 < low_hz < high_hz < 500.")
         if not all(type(v) is int for v in (self.sta_ms, self.lta_ms, self.spacing_ms)):
@@ -42,10 +50,11 @@ class Proposal:
     sample: int
     trigger: int
     status: str
+    contrast: float = field(default=0., compare=False)
 
 
 def triggers(trace, config):
-    """Preserve the notebook's trigger convention, including strict spacing."""
+    """Return candidate triggers. Contrast ranking defers spacing until after refinement."""
     from obspy.signal.trigger import classic_sta_lta, trigger_onset
 
     if trace.stats.sampling_rate != 1000:
@@ -62,7 +71,7 @@ def triggers(trace, config):
     ratio = classic_sta_lta(work.data, config.sta_ms, config.lta_ms)
     kept = []
     for onset, _ in trigger_onset(ratio, config.trigger_on, config.trigger_off):
-        if not kept or onset - kept[-1] > config.spacing_ms:
+        if config.rank_by_contrast or not kept or onset - kept[-1] > config.spacing_ms:
             kept.append(int(onset))
     return kept
 
@@ -82,17 +91,36 @@ def refine(data, trigger, config):
     if scale == 0:
         return Proposal(trigger, trigger, "flat_reference")
     amplitude = np.abs(window[200:] - reference.mean()) / scale
-    if np.sqrt(np.mean(amplitude[70:] ** 2)) < config.min_contrast:
+    contrast = float(np.sqrt(np.mean(amplitude[70:] ** 2)))
+    if contrast < config.min_contrast:
         return None
     above = amplitude[:280] >= config.onset_sigma
     starts = np.flatnonzero(above[:-2] & above[1:-1] & above[2:])
+    if starts.size and config.confirmation_sigma:
+        # Keep the weak onset time when a larger swing confirms it within 12 ms.
+        peaks = np.lib.stride_tricks.sliding_window_view(amplitude, 12)[starts].max(axis=1)
+        starts = starts[peaks >= config.confirmation_sigma]
     if not starts.size or starts[0] == 0:
-        return Proposal(trigger, trigger, "unresolved")
-    return Proposal(trigger - 120 + int(starts[0]), trigger, "onset")
+        return Proposal(trigger, trigger, "unresolved", contrast)
+    return Proposal(trigger - 120 + int(starts[0]), trigger, "onset", contrast)
 
 
 def pick(trace, config=None):
     """Return ordered independent proposals. No source times or geometry are inferred."""
     config = Config() if config is None else config
     proposals = (refine(trace.data, i, config) for i in triggers(trace, config))
-    return [p for p in proposals if p is not None]
+    valid = [p for p in proposals if p is not None]
+    if not config.rank_by_contrast:
+        return valid
+
+    # Strongest first, breaking ties in trigger order. Only retained picks
+    # suppress their neighbors, using the refined times on the sample grid.
+    kept = []
+    for p in sorted(valid, key=lambda p: -p.contrast):
+        i = bisect_left(kept, p.sample, key=lambda q: q.sample)
+        if i and p.sample - kept[i - 1].sample <= config.spacing_ms:
+            continue
+        if i < len(kept) and kept[i].sample - p.sample <= config.spacing_ms:
+            continue
+        kept.insert(i, p)
+    return kept
