@@ -47,6 +47,7 @@ clipping functions with base R.
 
 ```sh
 python -m unittest discover -s tests -p 'test_fluvial_*.py' -v
+python -m unittest discover -s tests -p 'test_hammer*.py' -v
 Rscript tests/test_fluvial_r.R
 ```
 
@@ -71,6 +72,27 @@ The Welch helper accepts one merged trace, its instrument response, and a freque
 The local R spectrogram uses the estimator's frequency bins in Hz. It retains
 the legacy `stats::spectrum` power scaling and leaves windows with missing
 samples blank.
+
+### Pick hammer arrivals from two recordings
+
+Run the [offline picker](scripts/processing/hammer_pairs.py) from the repository root with ObsPy installed. Supply the original receiver first, the calibration receiver second and a new CSV path in an existing directory.
+
+```sh
+python -m fluvial_seismology.scripts.processing.hammer_pairs \
+  path/to/original.mseed path/to/calibration.mseed proposals.csv
+```
+
+Each file must contain one continuous 1,000 Hz trace. The two channels need distinct IDs, aligned sample grids and more than one second of shared data. Use full recordings. The picker processes only the overlap, tapers the outer 5% at each end and needs background before a strike. Closely spaced hits and weak arrivals can be missed.
+
+The [default settings](scripts/processing/hammer_picker.py) come from a small hammer pilot. Each receiver independently uses a 15–150 Hz zero-phase filter and STA/LTA (20 and 1,000 ms, thresholds 8 and 4). For each trigger, the picker estimates the background mean and standard deviation from 320 to 120 ms before it. It requires an RMS amplitude at least 14 times that standard deviation over the interval from 50 ms before to 200 ms after the trigger.
+
+The picker searches the raw samples from 120 ms before the trigger to 160 ms after it. It looks for three consecutive samples at least two background standard deviations from the mean, with at least one sample reaching five deviations in the 12 samples starting at onset. It keeps the first qualifying time. To prevent a weak trigger from blocking a stronger arrival, it considers candidates in order of decreasing RMS contrast and keeps picks more than one second apart.
+
+To override individual defaults, pass `--config path/to/settings.json` with a JSON object such as `{"onset_sigma": 3}`. Complete nine-field JSON files from the original picker retain their earlier behavior. To reproduce that behavior with partial settings, include `"rank_by_contrast": false` and `"confirmation_sigma": 0` along with the previous thresholds.
+
+Review `refinement_status` before using a time. An `onset` is a proposed receiver arrival. For `edge`, `flat_reference` or `unresolved`, the CSV keeps the trigger time for inspection. The zero-based sample index refers to the full source file identified by its SHA-256. Read `utc_ns` and `trigger_ns` as integer UTC nanoseconds since the Unix epoch to preserve precision.
+
+By default the CSV contains independent picks. If the field setup supports a delay bound, add `--max-delay-ms` followed by that value. Only mutually unique neighbors within the inclusive bound receive a pair ID. **CSV lag is original minus calibration** in nanoseconds. A positive value means the original receiver recorded the later arrival. Verify the pairing, clocks and waveforms before interpreting a lag. The CSV does not establish the impact time, source position or wave phase.
 
 ### Review hammer arrival pairs
 
