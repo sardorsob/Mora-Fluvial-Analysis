@@ -16,25 +16,44 @@ On Windows, activate with `.venv\Scripts\activate`. This installs the salt and n
 
 ## Pick hammer arrivals locally
 
-Use Python 3.11 or newer in a fresh environment. For the [classical two-receiver command](../fluvial_seismology/README.md#pick-hammer-arrivals-from-two-recordings), install the base package with `python -m pip install .`. To run either tutorial, install the optional dependencies in the same environment as Jupyter.
+Open any notebook to see the saved synthetic waveforms and tables. To try your own data, edit the **first code cell**, restart the kernel and run all cells. Paths are relative to the kernel's working directory unless you supply absolute paths. Choose a fresh output folder for each run.
+
+| Notebook | Set these inputs | What you get |
+| --- | --- | --- |
+| [1. Classical arrival picking](../fluvial_seismology/notebooks/instrument_calibration/pick_hammer_arrivals.ipynb) | `original` and `output_dir`. Add `calibration` for a second receiver. | A waveform overview, a close-up of the first pick and `hammer_picks.csv`. A paired example shows the lag sign. |
+| [2. Train a timing CNN](../fluvial_seismology/notebooks/instrument_calibration/train_hammer_cnn.ipynb) | `local_config` points to the [pilot JSON](#train-and-evaluate-on-two-recording-groups) for two labeled groups. | Training loss, timing scores, a held recording comparison and a local model. |
+| [3. Compare classical, CNN and selective timing](../fluvial_seismology/notebooks/instrument_calibration/pick_hammer_hybrid.ipynb) | Same inputs as notebook 1 plus `model_dir`, such as `new_run-tutorial/model`. | Side-by-side timing examples and separate classical, CNN and hybrid CSVs. No labels required. |
+
+Use Python 3.11 or newer. The [classical command](../fluvial_seismology/README.md#pick-hammer-arrivals-from-two-recordings) needs only `python -m pip install .`. For notebook 1 alone, install `python -m pip install ".[notebooks]"` in your Jupyter environment. For all three, use
 
 ```sh
 python -m pip install ".[cnn,notebooks]"
 python -m jupyter lab fluvial_seismology/notebooks/instrument_calibration
 ```
 
-For the Python 3.13 macOS arm64 pilot versions, add `-c fluvial_seismology/config/hammer-cpu.txt` to the install command. The [constraints](../fluvial_seismology/config/hammer-cpu.txt) cover the main CPU and notebook packages. The tutorials generate their own waveforms and work offline after installation.
+For the Python 3.13 macOS arm64 pilot versions, add `-c fluvial_seismology/config/hammer-cpu.txt` to the install command. The [constraints](../fluvial_seismology/config/hammer-cpu.txt) cover the main CPU and notebook packages. All three examples work offline after installation.
 
-Start with [Pick hammer arrivals](../fluvial_seismology/notebooks/instrument_calibration/pick_hammer_arrivals.ipynb). For your own file, set `mode = "classical"`, `original` and a new `output_dir` in the setup cell. For a script with the CNN extra installed, the equivalent single-receiver call is
+Supply one continuous, finite, 1,000 Hz MiniSEED trace per file. For two receivers use distinct channel IDs and aligned sample grids. Picking uses their overlap. The classical method needs more than one second and the CNN needs at least 6,001 shared samples. Use full recordings so there is background before the strike. Set `max_delay_ms` only if you have a defensible positive upper bound on travel-time difference. The CSV lag is original minus calibration in nanoseconds.
+
+In a Python script you can use the classical picker directly.
+
+```python
+from fluvial_seismology.scripts.processing.hammer_pairs import pick_recordings
+
+rows = pick_recordings("recording.mseed")
+```
+
+With the CNN extra and a trusted local model, compare both timing rules on the same recording.
 
 ```python
 from fluvial_seismology.scripts.processing.hammer_cnn import load_picker
 
-picks = load_picker().predict("recording.mseed")
-picks.to_csv("review.csv", index=False, mode="x")
+picker = load_picker("new_run-tutorial/model")
+cnn = picker.predict("recording.mseed")
+hybrid = picker.predict("recording.mseed", unresolved_only=True)
 ```
 
-Supply one continuous, finite, 1,000 Hz MiniSEED trace per file. For two receivers, pass a second file as `calibration`. They need distinct trace IDs and aligned sample grids. The notebook and API require at least 6,001 samples in the shared interval to leave room for 3 seconds at each end. With a justified positive `max_delay_ms`, the API proposes pairs and reports original minus calibration in nanoseconds. Inspect the waveforms, `method`, `refinement_status` and `fallback_reason` before using times.
+Inspect `refinement_status` and the waveform before accepting a proposal. For CNN and hybrid exports, `method` records the timing actually used. A value in `cnn_ns` can be available even when the hybrid kept the classical time.
 
 ### Train and evaluate on two recording groups
 
@@ -51,7 +70,7 @@ Save the following as `pilot.json`, replacing A and B with your group names. Rel
 {"manifest":"recordings.csv","markers":"markers.csv","groups":["A","B"],"output":"new_run"}
 ```
 
-Set `local_config` in the final notebook cell to the JSON path, or run
+Set `local_config` in the first code cell of notebook 2 to the JSON path. The ten-epoch tutorial trains on A and evaluates on B. It writes to `new_run-tutorial` beside the configured output. For the full experiment, also set `run_full_pilot = True`, or run the command below on its own.
 
 ```sh
 python -m fluvial_seismology.scripts.processing.train_hammer_cnn --config pilot.json
