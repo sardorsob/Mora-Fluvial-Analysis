@@ -19,4 +19,6 @@ py-modules = [
     "fluvial_seismology.scripts.processing.hammer_picker",
     "fluvial_seismology.scripts.processing.hammer_pairs",
     "fluvial_seismology.scripts.processing.hammer_demo",
+    "fluvial_seismology.scripts.processing.hammer_scores",
+    "fluvial_seismology.scripts.processing.hammer_windows",
 ]
