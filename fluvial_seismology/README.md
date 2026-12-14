@@ -11,6 +11,8 @@ Use these workflows to prepare seismic waveforms, compare instrument and hammer 
 | [Clip miniSEED recordings](notebooks/preparation/clip_miniseed.ipynb) | Extract shorter waveform windows from local recordings. |
 | [Compare calibration recordings](notebooks/instrument_calibration/instrument_calibration.ipynb) | Compare waveforms and spectrograms from calibration recordings. |
 | [Pick hammer arrivals in R](notebooks/instrument_calibration/pick_hammer_arrivals_r.ipynb) | Explore automatic first-arrival picking with STA/LTA and kurtosis. Requires R and rpy2. |
+| [Pick hammer arrivals in Python](notebooks/instrument_calibration/pick_hammer_arrivals.ipynb) | Plot proposals and export a review CSV for one or two MiniSEED files. |
+| [Train a timing CNN](notebooks/instrument_calibration/train_hammer_cnn.ipynb) | Follow one arrival through a small PyTorch model and compare timing on another recording. |
 | [Test arrival pickers](notebooks/instrument_calibration/test_arrival_pickers.ipynb) | Compare candidate arrival picking methods on example shot recordings. |
 | [Estimate Green’s function velocities](notebooks/instrument_calibration/estimate_greens_velocities.ipynb) | Compare manually marked arrivals and estimate velocities from travel times and distances. |
 | [Estimate N11 hammer P-wave velocity](notebooks/instrument_calibration/estimate_n11_hammer_p_wave_velocity.ipynb) | Estimate velocity from paired hammer arrivals and flag inconsistent picks for review. |
@@ -93,6 +95,12 @@ To override individual defaults, pass `--config path/to/settings.json` with a JS
 Review `refinement_status` before using a time. An `onset` is a proposed receiver arrival. For `edge`, `flat_reference` or `unresolved`, the CSV keeps the trigger time for inspection. The zero-based sample index refers to the full source file identified by its SHA-256. Read `utc_ns` and `trigger_ns` as integer UTC nanoseconds since the Unix epoch to preserve precision.
 
 By default the CSV contains independent picks. If the field setup supports a delay bound, add `--max-delay-ms` followed by that value. Only mutually unique neighbors within the inclusive bound receive a pair ID. **CSV lag is original minus calibration** in nanoseconds. A positive value means the original receiver recorded the later arrival. Verify the pairing, clocks and waveforms before interpreting a lag. The CSV does not establish the impact time, source position or wave phase.
+
+### Compare the classical picker with a timing CNN
+
+Follow the [local setup and training guide](../docs/getting_started.md#pick-hammer-arrivals-locally) to run both notebooks on generated signals or supply your own recordings. The [CNN](scripts/processing/hammer_cnn.py) receives 801 raw samples around each classical trigger. Four convolution layers look for local changes in the waveform. A final layer assigns one score per millisecond from 200 ms before to 200 ms after the trigger. The highest score proposes a receiver arrival. The classical detector still controls which events are considered.
+
+The pilot compared the methods on complete recordings as well as individual windows. The CNN came close to more saved marks within 100 ms, but fewer picks landed within 5 ms. The classical picker remains the default. The saved marks were provisional and the pilot used only two recording groups. Review new recordings independently before using these proposals to estimate travel times.
 
 ### Review hammer arrival pairs
 

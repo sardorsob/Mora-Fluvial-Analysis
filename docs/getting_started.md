@@ -14,6 +14,51 @@ python -m pip install -r salt_dilution/requirements.txt openpyxl xlrd
 
 On Windows, activate with `.venv\Scripts\activate`. This installs the salt and notebook dependencies, including readers for XLSX and legacy XLS files. For the broader seismic, statistical and geospatial stack, use `python -m pip install -r requirements.txt`. On managed systems, follow the approved installation method.
 
+## Pick hammer arrivals locally
+
+Use Python 3.11 or newer in a fresh environment. For the [classical two-receiver command](../fluvial_seismology/README.md#pick-hammer-arrivals-from-two-recordings), install the base package with `python -m pip install .`. To run either tutorial, install the optional dependencies in the same environment as Jupyter.
+
+```sh
+python -m pip install ".[cnn,notebooks]"
+python -m jupyter lab fluvial_seismology/notebooks/instrument_calibration
+```
+
+For the Python 3.13 macOS arm64 pilot versions, add `-c fluvial_seismology/config/hammer-cpu.txt` to the install command. The [constraints](../fluvial_seismology/config/hammer-cpu.txt) cover the main CPU and notebook packages. The tutorials generate their own waveforms and work offline after installation.
+
+Start with [Pick hammer arrivals](../fluvial_seismology/notebooks/instrument_calibration/pick_hammer_arrivals.ipynb). For your own file, set `mode = "classical"`, `original` and a new `output_dir` in the setup cell. For a script with the CNN extra installed, the equivalent single-receiver call is
+
+```python
+from fluvial_seismology.scripts.processing.hammer_cnn import load_picker
+
+picks = load_picker().predict("recording.mseed")
+picks.to_csv("review.csv", index=False, mode="x")
+```
+
+Supply one continuous, finite, 1,000 Hz MiniSEED trace per file. For two receivers, pass a second file as `calibration`. They need distinct trace IDs and aligned sample grids. The notebook and API require at least 6,001 samples in the shared interval to leave room for 3 seconds at each end. With a justified positive `max_delay_ms`, the API proposes pairs and reports original minus calibration in nanoseconds. Inspect the waveforms, `method`, `refinement_status` and `fallback_reason` before using times.
+
+### Train and evaluate on two recording groups
+
+[Train a timing CNN](../fluvial_seismology/notebooks/instrument_calibration/train_hammer_cnn.ipynb) walks through a synthetic example. To repeat the full experiment, keep each acquisition together, including both receivers. Use two separate acquisitions with distinct source files. Each group needs usable marked triggers and classical onsets. The evaluator requires marks on the same trace to be more than 200 ms apart so their matching windows cannot overlap. Prepare two UTF-8 CSVs with these headers.
+
+| File | Required columns | Values |
+| --- | --- | --- |
+| `recordings.csv` | `group,role,path,trace_id,source_sha256` | One `original` and optionally one `calibration` file per group. Paths are relative to this CSV. Use the embedded ObsPy trace ID and the lowercase SHA-256 of the full file. |
+| `markers.csv` | `group,trace_id,source_sha256,saved_ns,review_status` | Copy the source identifiers. Give each saved receiver mark once as integer UTC nanoseconds since the Unix epoch. Use `reviewed` for checked marks. Exploratory `provisional` marks require an explicit `"provisional": true` in the JSON. |
+
+Save the following as `pilot.json`, replacing A and B with your group names. Relative paths start at the JSON file. Choose a new output directory each time.
+
+```json
+{"manifest":"recordings.csv","markers":"markers.csv","groups":["A","B"],"output":"new_run"}
+```
+
+Set `local_config` in the final notebook cell to the JSON path, or run
+
+```sh
+python -m fluvial_seismology.scripts.processing.train_hammer_cnn --config pilot.json
+```
+
+Each of three seeds trains on A and evaluates on B, then reverses the groups. Read `new_run/metrics.json` for all six comparisons. In each folder, `labeled_windows.csv` compares timing around known marks. Check `proposals.csv` and `errors.csv` to see what survives the full picker and which marks it misses. Unmatched proposals require review. To inspect a research model, pass a trusted local folder such as `new_run/seed11_fold1/model` to `load_picker`. This example model saw group A during training. Keep its evaluation separate from results on A. No validated field weights are distributed.
+
 ## Fit calibration curves
 
 The runner uses the preparation and point tables and the native exports and worksheet pinned by the recovery configs. Fitting uses calibration observations only.
