@@ -16,6 +16,7 @@ from torch import nn
 
 from . import hammer_picker as hp
 from .hammer_pairs import NS_PER_SAMPLE as MS, _associate, _read_source, _trim_shared
+from .hammer_routing import retime, route
 from .hammer_windows import extract_windows
 
 
@@ -157,8 +158,12 @@ def adjusted_offset(proposal, correction_ms):
     return offset
 
 
-def select_times(proposals, offsets, method, correction_ms=0):
+def select_times(proposals, offsets, method, correction_ms=0, *, unresolved_only=False):
     """Retime eligible triggers, then apply spacing before the scoring guard."""
+    if unresolved_only:
+        retimed = [retime(p, offsets.get(p.trigger)) for p in proposals]
+        return hp.suppress(retimed, hp.Config())
+
     retimed = []
     for p in proposals:
         shift = p.sample - p.trigger
@@ -181,11 +186,11 @@ def candidates(trace, model):
     return proposals, dict(zip(centers.tolist(), offsets, strict=True))
 
 
-def _records(trace, role, digest, offset, proposals, offsets, method, version):
+def _records(trace, role, digest, offset, proposals, offsets, method, version, *, unresolved_only):
     start = trace.stats.starttime.ns
     raw = {p.trigger: p for p in proposals}
     rows = []
-    for p in select_times(proposals, offsets, method):
+    for p in select_times(proposals, offsets, method, unresolved_only=unresolved_only):
         trigger_ns = start + p.trigger * MS
         shift = offsets.get(p.trigger)
         reason = ""
@@ -196,6 +201,8 @@ def _records(trace, role, digest, offset, proposals, offsets, method, version):
                 reason = p.status
             elif shift is None:
                 reason = "flat_window"
+            elif unresolved_only and not route(p, shift):
+                reason = "onset_kept"
         rows.append(dict(
             role=role, trace_id=trace.id, source_sha256=digest,
             source_sample_index=offset + p.sample, utc_ns=start + p.sample * MS,
@@ -215,7 +222,10 @@ class Picker:
         self.model = model
         self.version = version
 
-    def predict(self, original, calibration=None, max_delay_ms=None):
+    def predict(self, original, calibration=None, max_delay_ms=None, *, unresolved_only=False):
+        """Return review proposals, optionally applying CNN timing only to unresolved picks."""
+        if unresolved_only and self.model is None:
+            raise ValueError("unresolved_only requires a loaded model")
         if max_delay_ms is not None and (
             calibration is None or not math.isfinite(max_delay_ms) or max_delay_ms <= 0
         ):
@@ -232,8 +242,10 @@ class Picker:
             if len(trace) < 6001:
                 raise ValueError("need a sample inside both 3 s guards")
             proposals, shifts = candidates(trace, self.model)
-            groups.append(_records(trace, ("original", "calibration")[i], hashes[i],
-                                   offsets[i], proposals, shifts, method, self.version))
+            groups.append(_records(
+                trace, ("original", "calibration")[i], hashes[i], offsets[i], proposals,
+                shifts, method, self.version, unresolved_only=unresolved_only,
+            ))
         if max_delay_ms is not None:
             _associate(*groups, math.floor(max_delay_ms) * MS)
 

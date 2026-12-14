@@ -11,7 +11,7 @@ dependencies = ["numpy>=1.26", "obspy>=1.5", "scipy>=1.13"]
 
 [project.optional-dependencies]
 cnn = ["torch>=2.6", "safetensors>=0.5", "pandas>=2.2"]
-notebooks = ["jupyterlab>=4", "nbclient>=0.10", "nbformat>=5", "matplotlib>=3.8", "ipykernel>=6"]
+notebooks = ["pandas>=2.2", "jupyterlab>=4", "nbclient>=0.10", "nbformat>=5", "matplotlib>=3.8", "ipykernel>=6"]
 
 [tool.setuptools]
 include-package-data = false

@@ -43,3 +43,45 @@ def make_demo(directory):
                 stamp = trace.stats.starttime.ns + int(onset) * 1_000_000
                 marks.writerow([group, trace.id, digest, stamp, "reviewed"])
     return manifest, markers
+
+
+def make_pair_demo(directory):
+    """Copy a synthetic channel seven samples later to demonstrate lag sign."""
+    from obspy import read
+
+    manifest, _ = make_demo(directory)
+    original = manifest.parent / "A.mseed"
+    calibration = manifest.parent / "delayed.mseed"
+    trace, = read(str(original), format="MSEED")
+    trace.stats.station = "DELAY"
+    trace.data = np.roll(trace.data, 7)
+    trace.data[:7] = 0
+    with calibration.open("xb") as stream:
+        trace.write(stream, format="MSEED")
+    return original, calibration
+
+
+def make_hybrid_demo(directory):
+    """Fit on A and introduce one ambiguous start in a separate copy of B."""
+    from obspy import read
+    from .hammer_cnn import fit, save_picker
+    from .hammer_windows import load_dataset
+
+    manifest, markers = make_demo(directory)
+    windows, index = load_dataset(manifest, markers)
+    train = index[(index.group == "A") & index.saved_ns.notna()]
+    model, _ = fit(
+        windows[train.index], train.reference_offset_ns.to_numpy(dtype="int64"),
+        1 / train.same_mark_windows.to_numpy(dtype=float), seed=11, epochs=10,
+    )
+    folder = manifest.parent / "model"
+    save_picker(model, folder, kind="synthetic", seed=11)
+
+    # A small excursion at the left edge of the onset search makes the start
+    # uncertain. Keep the original demo files and their checksums intact.
+    trace, = read(str(manifest.parent / "B.mseed"), format="MSEED")
+    trace.data[22453:22458] = [3, 3, 4, 6, 4]
+    example = manifest.parent / "uncertain.mseed"
+    with example.open("xb") as stream:
+        trace.write(stream, format="MSEED")
+    return example, folder
