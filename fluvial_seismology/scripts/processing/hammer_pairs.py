@@ -113,7 +113,34 @@ def _associate(original, calibration, max_delay_ns):
             row.update(pair_id=pair_id, pair_status="proposed_unverified", lag_ns=lag)
 
 
-def _write_output(path, original, calibration):
+def pick_recordings(original, calibration=None, max_delay_ms=None, config=None):
+    """Pick one MiniSEED trace or two over their shared interval.
+
+    Return FIELDS dictionaries in receiver order, with original first.
+    Pass a picker Config to override the defaults. A positive delay bound
+    enables unverified pairing when both recordings are supplied.
+    """
+    if max_delay_ms is not None and (
+        calibration is None or not math.isfinite(max_delay_ms) or max_delay_ms <= 0
+    ):
+        raise ValueError("pairing requires two recordings and a positive finite delay")
+
+    config = Config() if config is None else config
+    original, original_sha = _read_source(Path(original))
+    if calibration is None:
+        return _rows("original", original, 0, original_sha, config)
+
+    calibration, calibration_sha = _read_source(Path(calibration))
+    (original, calibration), offsets = _trim_shared(original, calibration)
+    original_rows = _rows("original", original, offsets[0], original_sha, config)
+    calibration_rows = _rows("calibration", calibration, offsets[1], calibration_sha, config)
+    if max_delay_ms is not None:
+        # Aligned 1 kHz traces have integer millisecond lags, including zero.
+        _associate(original_rows, calibration_rows, math.floor(max_delay_ms) * NS_PER_SAMPLE)
+    return original_rows + calibration_rows
+
+
+def _write_output(path, rows):
     # Finish writing before making the CSV visible. link() refuses every
     # existing target, including one created after the early existence check.
     stream = tempfile.NamedTemporaryFile(mode="w", newline="", dir=path.parent, delete=False)
@@ -122,8 +149,7 @@ def _write_output(path, original, calibration):
         with stream:
             writer = csv.DictWriter(stream, fieldnames=FIELDS)
             writer.writeheader()
-            writer.writerows(original)
-            writer.writerows(calibration)
+            writer.writerows(rows)
         os.link(temporary, path)
     finally:
         temporary.unlink()
@@ -154,16 +180,8 @@ def main(argv=None):
             "spacing_ms", "min_contrast", "onset_sigma",
         }:
             settings.update(rank_by_contrast=False, confirmation_sigma=0)
-        config = Config(**settings)
-        original, original_sha = _read_source(args.original)
-        calibration, calibration_sha = _read_source(args.calibration)
-        (original, calibration), offsets = _trim_shared(original, calibration)
-        original_rows = _rows("original", original, offsets[0], original_sha, config)
-        calibration_rows = _rows("calibration", calibration, offsets[1], calibration_sha, config)
-        if delay is not None:
-            # Aligned 1 kHz traces have integer millisecond lags, including zero.
-            _associate(original_rows, calibration_rows, math.floor(delay) * NS_PER_SAMPLE)
-        _write_output(args.output, original_rows, calibration_rows)
+        rows = pick_recordings(args.original, args.calibration, delay, Config(**settings))
+        _write_output(args.output, rows)
     except (ObsPyReadingError, OSError, ValueError, TypeError) as error:
         parser.error(str(error))
 

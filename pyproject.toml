@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fluvial-hammer-picker"
+version = "0.1.0"
+description = "Offline hammer arrival proposals for 1 kHz MiniSEED recordings"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "obspy>=1.5", "scipy>=1.13"]
+
+[project.optional-dependencies]
+cnn = ["torch>=2.6", "safetensors>=0.5", "pandas>=2.2"]
+notebooks = ["pandas>=2.2", "jupyterlab>=4", "nbclient>=0.10", "nbformat>=5", "matplotlib>=3.8", "ipykernel>=6"]
+
+[tool.setuptools]
+include-package-data = false
+py-modules = [
+    "fluvial_seismology.scripts.processing.hammer_picker",
+    "fluvial_seismology.scripts.processing.hammer_pairs",
+    "fluvial_seismology.scripts.processing.hammer_demo",
+    "fluvial_seismology.scripts.processing.hammer_cnn",
+    "fluvial_seismology.scripts.processing.train_hammer_cnn",
+    "fluvial_seismology.scripts.processing.hammer_scores",
+    "fluvial_seismology.scripts.processing.hammer_routing",
+    "fluvial_seismology.scripts.processing.evaluate_hammer_routing",
+    "fluvial_seismology.scripts.processing.hammer_windows",
+]

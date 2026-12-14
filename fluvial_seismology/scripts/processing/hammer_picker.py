@@ -110,6 +110,11 @@ def pick(trace, config=None):
     config = Config() if config is None else config
     proposals = (refine(trace.data, i, config) for i in triggers(trace, config))
     valid = [p for p in proposals if p is not None]
+    return suppress(valid, config)
+
+
+def suppress(valid, config):
+    """Apply the same spacing rule to independently timed candidate lists."""
     if not config.rank_by_contrast:
         return valid
 
