@@ -59,6 +59,18 @@ python -m fluvial_seismology.scripts.processing.train_hammer_cnn --config pilot.
 
 Each of three seeds trains on A and evaluates on B, then reverses the groups. Read `new_run/metrics.json` for all six comparisons. In each folder, `labeled_windows.csv` compares timing around known marks. Check `proposals.csv` and `errors.csv` to see what survives the full picker and which marks it misses. Unmatched proposals require review. To inspect a research model, pass a trusted local folder such as `new_run/seed11_fold1/model` to `load_picker`. This example model saw group A during training. Keep its evaluation separate from results on A. No validated field weights are distributed.
 
+### Test selective timing with saved models
+
+After the two-group experiment, keep the same JSON, source files, marks and six model folders. To test when the CNN should intervene, replay those models into a separate, new directory.
+
+```sh
+python -m fluvial_seismology.scripts.processing.evaluate_hammer_routing --config pilot.json --output selective_run
+```
+
+The primary rule (`unresolved`) uses CNN timing only when the detector accepted a candidate but could not confirm an onset. A second rule (`corrected_unresolved`) also applies the training group's median correction to confirmed classical onsets. The exploratory `unusual_gap` rule includes confirmed onsets farther from their trigger than the 95th percentile of absolute marker offsets in the training group. Repeated windows share the weight of one mark. Each rule has a control that uses a fixed offset learned from the training group on the same candidates.
+
+Check `selective_run/metrics.json` for gains and losses at 5 and 100 ms across both groups and all seeds. The replay checks the original proposals and scores for changes. In each fold, `routing.csv` shows which candidates each rule selected and which survived duplicate removal. `errors.csv` shows the signed difference from each saved mark, with a blank for a miss. A trigger can pass the onset check and still be early or late. The replay leaves the default picker unchanged.
+
 ## Fit calibration curves
 
 The runner uses the preparation and point tables and the native exports and worksheet pinned by the recovery configs. Fitting uses calibration observations only.
