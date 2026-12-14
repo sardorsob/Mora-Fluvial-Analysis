@@ -109,6 +109,15 @@ class HammerWindowTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "at least one recording"):
             self.load([])
 
+    def test_frozen_detector_proposes_a_window_without_labels(self):
+        rng = np.random.default_rng(12)
+        samples = rng.normal(size=10_001).astype(np.float32)
+        samples[4990:5040] += 100 * np.sin(2 * np.pi * 0.06 * np.arange(50))
+        windows, index = self.load([self.source(values=samples)])
+        self.assertTrue(((index.sample_index >= 4800) & (index.sample_index <= 5050)).any())
+        self.assertTrue((index.status == "unknown").all())
+        np.testing.assert_array_equal(windows[:, 0, 400], samples[index.sample_index])
+
     def test_bad_marker_keys_and_waveforms_are_rejected(self):
         source = self.source()
         mark = self.mark(source, START + 4000 * MS)
