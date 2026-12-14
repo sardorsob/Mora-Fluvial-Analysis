@@ -104,11 +104,11 @@ def _window_test(labels, guesses, constant, output):
                 classical_abstentions=int((rows.status != "onset").sum()))
 
 
-def _continuous_test(keys, intervals, marks, proposals, output):
+def _continuous_test(keys, intervals, marks, proposals, output, methods=METHODS):
     y = [sorted(t for t in marks[key] if low <= t <= high)
          for key, (low, high) in zip(keys, intervals, strict=True)]
     metrics, errors, hits = {}, [], {}
-    for method in METHODS:
+    for method in methods:
         picks = [[r["utc_ns"] for r in proposals if r["method"] == method
                   and r["trace_id"] == key[1] and r["guarded"]] for key in keys]
         metrics[method] = score(y, picks)

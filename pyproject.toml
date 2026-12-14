@@ -22,5 +22,7 @@ py-modules = [
     "fluvial_seismology.scripts.processing.hammer_cnn",
     "fluvial_seismology.scripts.processing.train_hammer_cnn",
     "fluvial_seismology.scripts.processing.hammer_scores",
+    "fluvial_seismology.scripts.processing.hammer_routing",
+    "fluvial_seismology.scripts.processing.evaluate_hammer_routing",
     "fluvial_seismology.scripts.processing.hammer_windows",
 ]
