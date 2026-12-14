@@ -66,3 +66,8 @@ __pycache__/
 !/salt_dilution/results/reader_tables/scenarios/
 /salt_dilution/results/reader_tables/*/*
 !/salt_dilution/results/reader_tables/*/*_compact.csv
+
+# Local Python packaging outputs.
+/build/
+/dist/
+*.egg-info/
