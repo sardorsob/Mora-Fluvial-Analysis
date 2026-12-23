@@ -22,9 +22,27 @@ Use these workflows to prepare seismic waveforms, compare instrument and hammer 
 | [Screen waveforms](notebooks/spectral_analysis/screen_waveforms.ipynb) | Screen recordings with the shared Python scripts. |
 | [Plot probabilistic power spectral densities](notebooks/spectral_analysis/plot_ppsd.ipynb) | Explore the distribution of spectral power and its variation over time. |
 | [Compare observed and model spectra](notebooks/spectral_analysis/compare_observed_and_model_spectra.ipynb) | Compare observed waveform spectra with experimental Python flow and bedload model curves. |
+| [Compare river spectra in Python](notebooks/modelling/river_spectra.ipynb) | Compare power conventions, plot forward models and fit a catalogue with PyEnvSeis. Opens with synthetic results. |
 | [Explore river process models in R](notebooks/modelling/fluvial_models_rpy2.ipynb) | Explore turbulence, bedload, and inversion with eseis through rpy2. |
 | [Explore waveform screening](notebooks/exploratory/screen_waveforms_inline.ipynb) | Screen waveforms with functions defined in the notebook. |
 | [Explore Fourier analysis](notebooks/exploratory/explore_fourier_analysis.ipynb) | Practice Fourier transforms and filtering with example signals. |
+
+## Run the Python river example
+
+The [river notebook](notebooks/modelling/river_spectra.ipynb) uses the
+PyEnvSeis 0.1.0a3 preview, imported as `fluvialseis`. From this repository's
+root, install it in your notebook environment. Adjust the path if the
+PyEnvSeis checkout has a different name or location.
+
+```sh
+python -m pip install ../FluvialSeis matplotlib jupyterlab
+```
+
+Run all cells to reproduce the synthetic example. For local MiniSEED files,
+also run `python -m pip install "../FluvialSeis[miniseed]"`. Set each path
+and its confirmed units in the first code cell. The two station clips are
+independent. Time-series plots use a separate continuous record. The
+station 2416 observations and calibration remain unverified.
 
 ## Scripts
 
@@ -32,7 +50,7 @@ Use these workflows to prepare seismic waveforms, compare instrument and hammer 
 
 The newer spectral tools include a [PPSD export to NPZ](scripts/processing/export_ppsd_npz.py), an [experimental Python port of the eseis spectrum estimator](scripts/processing/signal_spectrum.py), and a [Welch PSD helper](scripts/processing/welch_psd.py). The observed/model spectrum notebook imports the Python spectrum estimator.
 
-[`scripts/models/`](scripts/models/) contains R functions for turbulence, bedload, and spectral inversion. The modelling notebook calls the installed `eseis` package. Source these local R files explicitly to use them.
+[`scripts/models/`](scripts/models/) contains R functions for turbulence, bedload, and spectral inversion. The rpy2 notebook calls the installed `eseis` package. Source these local R files explicitly to use them.
 
 See [getting started](../docs/getting_started.md), [source environments](config/source_environments/README.md), and the [data guide](data/README.md) before running a workflow.
 
@@ -111,7 +129,7 @@ Positive R delay means arrival at node B follows node A. The envelope calculatio
 
 ## Setup notes for older notebooks
 
-- The modelling notebook has alternative experiments, repeated velocity scaling, and cells that depend on earlier manual selections. R-only cells use `%%R`.
+- The rpy2 modelling notebook has alternative experiments, repeated velocity scaling, and cells that depend on earlier manual selections. R-only cells use `%%R`.
 - Model water depth (`h_w`) and sediment flux (`q_s`) are different quantities from salt-dilution water discharge. Document the intended comparison and units for each analysis.
 - Some optional waveform helpers import `amp`, `ampCorrect`, and `intensityLocate`, which are absent from the source snapshot.
 - The formatting notebook includes move and rollback operations. Its input paths point to working copies under `data/processed/staging/`; copy source data there before choosing the relevant cells. Do not run all formatting alternatives sequentially.
