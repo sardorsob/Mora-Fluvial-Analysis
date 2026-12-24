@@ -18,6 +18,7 @@ include-package-data = false
 py-modules = [
     "fluvial_seismology.scripts.processing.hammer_picker",
     "fluvial_seismology.scripts.processing.hammer_pairs",
+    "fluvial_seismology.scripts.processing.hammer_assist",
     "fluvial_seismology.scripts.processing.hammer_demo",
     "fluvial_seismology.scripts.processing.hammer_cnn",
     "fluvial_seismology.scripts.processing.train_hammer_cnn",

@@ -43,6 +43,13 @@ from fluvial_seismology.scripts.processing.hammer_pairs import pick_recordings
 rows = pick_recordings("recording.mseed")
 ```
 
+For an optional [second-receiver check](../fluvial_seismology/README.md#review-weak-arrivals-with-a-second-receiver), keep the classical settings and inspect the additional weak arrivals separately.
+
+```python
+rows = pick_recordings("original.mseed", "calibration.mseed", receiver_assist=True)
+review = [row for row in rows if row["refinement_status"] == "assisted_onset"]
+```
+
 With the CNN extra and a trusted local model, compare both timing rules on the same recording.
 
 ```python

@@ -128,6 +128,21 @@ Review `refinement_status` before using a time. An `onset` is a proposed receive
 
 By default the CSV contains independent picks. If the field setup supports a delay bound, add `--max-delay-ms` followed by that value. Only mutually unique neighbors within the inclusive bound receive a pair ID. **CSV lag is original minus calibration** in nanoseconds. A positive value means the original receiver recorded the later arrival. Verify the pairing, clocks and waveforms before interpreting a lag. The CSV does not establish the impact time, source position or wave phase.
 
+#### Review weak arrivals with a second receiver
+
+To look for a weak arrival that the default picker missed, run the same two files again with a new output path.
+
+```sh
+python -m fluvial_seismology.scripts.processing.hammer_pairs \
+  path/to/original.mseed path/to/calibration.mseed review.csv --receiver-assist
+```
+
+The [experimental mode](scripts/processing/hammer_assist.py) keeps all classical times. An unpaired classical onset on either receiver can support one weaker onset on the other within 100 ms. The weaker trace must have its own trigger and confirmed onset, with RMS contrast of at least 5 and below 14. The strongest eligible candidate wins. All picks on each receiver remain more than one second apart.
+
+Keep this mode off for routine picking. In a replay of four previously examined recordings, more additions were unmatched than matched within 100 ms of a saved arrival. Unmatched picks may include unmarked strikes.
+
+Filter `refinement_status` for `assisted_onset` and check these rows against both waveforms. A common disturbance can trigger both receivers. The 100 ms search window also limits the lags you can observe among these additions. Assistance requires the default picker settings. The separate `--max-delay-ms` option controls which pairs the CSV labels.
+
 ### Compare the classical picker with a timing CNN
 
 Follow the [local setup and training guide](../docs/getting_started.md#pick-hammer-arrivals-locally) to run the three numbered notebooks. Each opens with saved synthetic plots. To use your own files, edit the first code cell and run the notebook from the top. The [CNN](scripts/processing/hammer_cnn.py) receives 801 raw samples around each classical trigger. Four convolution layers look for local changes in the waveform. A final layer assigns one score per millisecond from 200 ms before to 200 ms after the trigger. The highest score proposes a receiver arrival. The classical detector still controls which events are considered.

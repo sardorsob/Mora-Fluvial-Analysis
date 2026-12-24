@@ -1,4 +1,4 @@
-"""Export independent hammer pick proposals from two local MiniSEED files."""
+"""Export hammer pick proposals from two local MiniSEED files."""
 
 import argparse
 from bisect import bisect_left, bisect_right
@@ -14,6 +14,7 @@ import numpy as np
 from obspy import Trace, UTCDateTime, read
 from obspy.core.util.obspy_types import ObsPyReadingError
 
+from .hammer_assist import pick_assisted
 from .hammer_picker import Config, pick
 
 NS_PER_SAMPLE = 1_000_000
@@ -62,9 +63,9 @@ def _trim_shared(original, calibration):
     return trimmed, offsets
 
 
-def _rows(role, trace, offset, checksum, config):
+def _rows(role, trace, offset, checksum, proposals):
     start = trace.stats.starttime.ns
-    proposals = sorted(pick(trace, config), key=lambda p: (p.sample, p.trigger))
+    proposals = sorted(proposals, key=lambda p: (p.sample, p.trigger))
     rows = []
     for proposal in proposals:
         sample, trigger = int(proposal.sample), int(proposal.trigger)
@@ -113,12 +114,13 @@ def _associate(original, calibration, max_delay_ns):
             row.update(pair_id=pair_id, pair_status="proposed_unverified", lag_ns=lag)
 
 
-def pick_recordings(original, calibration=None, max_delay_ms=None, config=None):
+def pick_recordings(original, calibration=None, max_delay_ms=None, config=None, *, receiver_assist=False):
     """Pick one MiniSEED trace or two over their shared interval.
 
     Return FIELDS dictionaries in receiver order, with original first.
     Pass a picker Config to override the defaults. A positive delay bound
     enables unverified pairing when both recordings are supplied.
+    Receiver assistance uses the default configuration on two recordings.
     """
     if max_delay_ms is not None and (
         calibration is None or not math.isfinite(max_delay_ms) or max_delay_ms <= 0
@@ -126,14 +128,22 @@ def pick_recordings(original, calibration=None, max_delay_ms=None, config=None):
         raise ValueError("pairing requires two recordings and a positive finite delay")
 
     config = Config() if config is None else config
+    if receiver_assist and (calibration is None or config != Config()):
+        raise ValueError("receiver assistance requires two recordings and the default picker configuration")
+
     original, original_sha = _read_source(Path(original))
     if calibration is None:
-        return _rows("original", original, 0, original_sha, config)
+        return _rows("original", original, 0, original_sha, pick(original, config))
 
     calibration, calibration_sha = _read_source(Path(calibration))
     (original, calibration), offsets = _trim_shared(original, calibration)
-    original_rows = _rows("original", original, offsets[0], original_sha, config)
-    calibration_rows = _rows("calibration", calibration, offsets[1], calibration_sha, config)
+    if receiver_assist:
+        original_proposals, calibration_proposals = pick_assisted(original, calibration)
+    else:
+        original_proposals = pick(original, config)
+        calibration_proposals = pick(calibration, config)
+    original_rows = _rows("original", original, offsets[0], original_sha, original_proposals)
+    calibration_rows = _rows("calibration", calibration, offsets[1], calibration_sha, calibration_proposals)
     if max_delay_ms is not None:
         # Aligned 1 kHz traces have integer millisecond lags, including zero.
         _associate(original_rows, calibration_rows, math.floor(max_delay_ms) * NS_PER_SAMPLE)
@@ -162,6 +172,10 @@ def main(argv=None):
     parser.add_argument("output", type=Path, help="new CSV path; existing files are protected")
     parser.add_argument("--config", type=Path, help="optional JSON picker configuration")
     parser.add_argument(
+        "--receiver-assist", action="store_true",
+        help="add supported weak onsets across receivers with the default picker settings",
+    )
+    parser.add_argument(
         "--max-delay-ms", type=float,
         help="positive, inclusive delay bound for unverified mutual-unique pairs",
     )
@@ -180,7 +194,10 @@ def main(argv=None):
             "spacing_ms", "min_contrast", "onset_sigma",
         }:
             settings.update(rank_by_contrast=False, confirmation_sigma=0)
-        rows = pick_recordings(args.original, args.calibration, delay, Config(**settings))
+        rows = pick_recordings(
+            args.original, args.calibration, delay, Config(**settings),
+            receiver_assist=args.receiver_assist,
+        )
         _write_output(args.output, rows)
     except (ObsPyReadingError, OSError, ValueError, TypeError) as error:
         parser.error(str(error))
