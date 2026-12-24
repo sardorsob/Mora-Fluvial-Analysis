@@ -8,7 +8,7 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 
@@ -31,15 +31,89 @@ def code(prefix):
 class RiverNotebookTests(unittest.TestCase):
     def test_saved_example_uses_synthetic_data(self):
         setup = code("from datetime import")
-        self.assertIn(
-            'station_2416_clips = {"12:00 UTC": None, "21:00 UTC": None}', setup
-        )
-        self.assertIn("station_2416_continuous = None", setup)
+        self.assertIn("station_2416_path = None", setup)
+        self.assertIn("station_2416_xml = None", setup)
+        self.assertIn('method = "calibrated"', setup)
         outputs = [output for cell in CELLS for output in cell.get("outputs", [])]
-        self.assertEqual(sum("image/png" in o.get("data", {}) for o in outputs), 6)
+        self.assertEqual(sum("image/png" in o.get("data", {}) for o in outputs), 8)
         self.assertFalse(any(o["output_type"] == "error" for o in outputs))
         self.assertNotIn("/Users/", NOTEBOOK.read_text(encoding="utf-8"))
         self.assertNotIn("Station 2416 continuous input", json.dumps(outputs))
+        self.assertNotIn("ZE.2416..GPZ", json.dumps(outputs))
+        self.assertIn("Synthetic data", json.dumps(outputs))
+
+    def test_calibration_needs_metadata_and_isolated_replay(self):
+        selector = code("if method not in")
+        settings = {
+            "station_2416_path": Path("example.zip"),
+            "station_2416_xml": None,
+            "method": "calibrated",
+            "station_2416_segment_index": None,
+        }
+        with self.assertRaisesRegex(ValueError, "StationXML"):
+            exec(selector, settings)  # noqa: S102
+        settings["method"] = "historical"
+        exec(selector, settings)  # noqa: S102
+        self.assertTrue(settings["run_legacy"])
+        self.assertFalse(settings["run_density"])
+        settings["method"] = "auto"
+        with self.assertRaisesRegex(ValueError, "Choose"):
+            exec(selector, settings)  # noqa: S102
+
+    def test_calibration_selects_longest_and_averages_linear_power(self):
+        # Different powers in consecutive bins distinguish a linear mean from a dB mean.
+        freq = np.arange(1, 100.5, 0.5)
+        power = np.ones((61, len(freq)))
+        power[:, freq == 80] = 42
+        power[30:60] *= 4
+        power[-1] *= 1e6  # The last partial minute must be ignored.
+        segments = [
+            SimpleNamespace(
+                sample_rate_hz=350,
+                sample_count=700 * n,
+                trace_id="ZE.2416..GPZ",
+                start_time_utc=datetime(2024, 7, 26, hour, tzinfo=UTC),
+                psd=SimpleNamespace(frequency_hz=freq, power=power[:n]),
+            )
+            for hour, n in [(12, 30), (16, 61)]
+        ]
+        reader = Mock(return_value=segments)
+        settings = {
+            "station_2416_path": Path("example.zip"),
+            "station_2416_xml": Path("native.xml"),
+            "method": "calibrated",
+            "station_2416_segment_index": None,
+            "read_resampled_velocity_psd": reader,
+            "np": np,
+            "datetime": datetime,
+            "UTC": UTC,
+            "timedelta": timedelta,
+        }
+        selector = code("if method not in")
+        with redirect_stdout(StringIO()):
+            exec(selector, settings)  # noqa: S102
+            exec(code("if run_density:\n    all_hz"), settings)  # noqa: S102
+            self.assertEqual(settings["index"], 1)
+            self.assertFalse(settings["run_legacy"])
+            self.assertEqual(settings["minute_db"].shape, (2, 3))
+            np.testing.assert_allclose(
+                settings["minute_db"][:, 2], 10 * np.log10([2, 8])
+            )
+            reader.assert_called_once_with(
+                Path("example.zip"),
+                inventory=Path("native.xml"),
+                units="counts",
+                native_rate_hz=1000,
+                resampling="obspy_hann",
+                window_seconds=2,
+                frequency_range_hz=(1, 100),
+            )
+            settings["station_2416_segment_index"] = 0
+            exec(selector, settings)  # noqa: S102
+            self.assertEqual(settings["index"], 0)
+            segments[0].sample_rate_hz = 400
+            with self.assertRaisesRegex(ValueError, "350 Hz"):
+                exec(selector, settings)  # noqa: S102
 
     def test_segment_choice_preserves_gap_and_marks_unverified_units(self):
         try:
@@ -62,6 +136,8 @@ class RiverNotebookTests(unittest.TestCase):
             settings = {
                 "np": np,
                 "Path": Path,
+                "run_legacy": True,
+                "demo": False,
                 "UTC": UTC,
                 "datetime": datetime,
                 "timedelta": timedelta,
@@ -69,7 +145,7 @@ class RiverNotebookTests(unittest.TestCase):
                 "station_2416_continuous": {"path": folder, "units": "historical_um/s"},
                 "station_2416_segment_index": None,
             }
-            loader = code("def input_settings")
+            loader = code("if run_legacy:\n    if not demo")
             with redirect_stdout(StringIO()) as output:
                 exec(loader, settings)  # noqa: S102 - execute the local example cell
                 self.assertEqual(settings["continuous_samples"].size, 620 * 300)
@@ -90,6 +166,7 @@ class RiverNotebookTests(unittest.TestCase):
         settings = {
             "np": np,
             "plt": plt,
+            "run_legacy": True,
             "periodogram": periodogram,
             "continuous_fs": 256,
             "continuous_samples": np.concatenate([block, block, 2 * block]),
@@ -101,7 +178,7 @@ class RiverNotebookTests(unittest.TestCase):
             "green": "green",
         }
         with redirect_stdout(StringIO()), patch.object(plt, "show"):
-            exec(code("interval_samples ="), settings)  # noqa: S102 - execute the local example cell
+            exec(code("if run_legacy:\n    interval_samples ="), settings)  # noqa: S102 - execute the local example cell
             plt.close(settings["fig"])
         result = settings["relative_db"]
         self.assertEqual(result.shape, (3, 3))

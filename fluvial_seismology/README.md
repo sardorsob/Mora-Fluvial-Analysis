@@ -30,7 +30,7 @@ Use these workflows to prepare seismic waveforms, compare instrument and hammer 
 ## Run the Python river example
 
 The [river notebook](notebooks/modelling/river_spectra.ipynb) uses the
-PyEnvSeis 0.1.0a4 preview, imported as `fluvialseis`. From this repository's
+PyEnvSeis 0.1.0a5 preview, imported as `fluvialseis`. From this repository's
 root, install it in your notebook environment. Adjust the path if the
 PyEnvSeis checkout has a different name or location.
 
@@ -38,19 +38,24 @@ PyEnvSeis checkout has a different name or location.
 python -m pip install ../FluvialSeis matplotlib jupyterlab
 ```
 
-Run all cells to reproduce the synthetic example. For local MiniSEED files,
-also run `python -m pip install "../FluvialSeis[miniseed]"`. Set each path
-and its units in the first code cell. Use `station_2416_clips` for the two
-separate example spectra. For the time series, `station_2416_continuous`
-accepts one MiniSEED file, a ZIP or a folder of MiniSEED files and ZIPs.
-Review the UTC segment list. The longest segment is selected by default.
-Set `station_2416_segment_index` to choose another. Gaps stay separate.
+Run all cells with the paths empty for the synthetic walkthrough. For local
+MiniSEED support run `python -m pip install "../FluvialSeis[miniseed]"`.
+Set `station_2416_path` in the first code cell to a file, ZIP or folder.
+Use `station_2416_segment_index` to choose a continuous segment or leave
+it at `None` for the longest one. Gaps stay separate.
 
-The two station 2416 spectra reproduced the example's numerical calculation
-under its assumed µm/s conversion. Choose `historical_um/s` only to replay
-that assumption. Absolute calibration and the source of the vibrations
-remain unverified. The final figure compares relative band levels using
-every complete ten-minute interval. Keep field outputs local.
+- **Calibrated** is the default for the 350 Hz station 2416 copies. Set
+  `station_2416_xml` to the [recording-date StationXML](https://service.earthscope.org/fdsnws/station/1/query?net=ZE&sta=2416&loc=--&cha=GPZ&start=2024-07-26&end=2024-07-27T00:30:00&level=response&format=xml).
+  The notebook uses the native response and Fourier Hann resampling
+  correction to estimate velocity power density from 1 to 100 Hz.
+  Confirm the original output scale and resampling history before using
+  this calculation with other files.
+- **Historical** uses `method = "historical"` for the original R example,
+  including its assumed µm/s conversion, power convention and illustrative
+  catalogue fits. It needs no StationXML for the historical assumption.
+
+The example model curves illustrate the scale comparison. They do not
+establish river depth or sediment transport. Keep field outputs local.
 
 ## Scripts
 
