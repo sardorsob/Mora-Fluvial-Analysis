@@ -62,6 +62,27 @@ hybrid = picker.predict("recording.mseed", unresolved_only=True)
 
 Inspect `refinement_status` and the waveform before accepting a proposal. For CNN and hybrid exports, `method` records the timing actually used. A value in `cnn_ns` can be available even when the hybrid kept the classical time.
 
+### Train a two-receiver classifier
+
+Install the CNN extra described above. The paired model takes unfiltered, synchronized 1 kHz samples in an array of shape `(examples, 2, 801)`. Each row holds both receivers from 400 ms before to 400 ms after the center. Use complete finite windows without gaps or padding. Split whole recordings before extracting examples, keeping both receivers and all shifted copies in one split.
+
+```python
+import numpy as np
+from fluvial_seismology.scripts.processing.hammer_pair_cnn import fit, save_model
+
+# Supply a training archive containing only your training recordings.
+with np.load("training_pairs.npz", allow_pickle=False) as data:
+    windows = data["windows"]  # Raw samples, one synchronized pair per row
+    labels = data["labels"]    # One binary target per row
+
+model, loss = fit(windows, labels, seed=11, epochs=15)
+save_model(model, "pair_model.safetensors")  # Choose a new file
+```
+
+The pilot used 1 for mutually marked arrivals and 0 for constructed comparisons. We selected reference intervals away from marks and existing proposals. We also combined one marked channel with the other channel from a reference interval in the same recording. The network learned to recognize paired signals against these controls. Shared disturbances can still score highly. Keep unclassified field detections out of the targets.
+
+Three convolution layers read the two waveforms together. The classifier also compares the central 360 ms of each trace with its first 200 ms of background. At prediction time it averages scores for both receiver orders. The [scoring example](../fluvial_seismology/README.md#score-two-receivers-together) uses one model. For the pilot we repeated training with seeds 11, 29 and 47 and averaged their scores for each held-out recording. The pair model and timing CNN use different weight formats and tasks.
+
 ### Train and evaluate on two recording groups
 
 [Train a timing CNN](../fluvial_seismology/notebooks/instrument_calibration/train_hammer_cnn.ipynb) walks through a synthetic example. To repeat the full experiment, keep each acquisition together, including both receivers. Use two separate acquisitions with distinct source files. Each group needs usable marked triggers and classical onsets. The evaluator requires marks on the same trace to be more than 200 ms apart so their matching windows cannot overlap. Prepare two UTF-8 CSVs with these headers.

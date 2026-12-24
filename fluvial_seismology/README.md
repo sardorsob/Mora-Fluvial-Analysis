@@ -143,6 +143,24 @@ Keep this mode off for routine picking. In a replay of four previously examined 
 
 Filter `refinement_status` for `assisted_onset` and check these rows against both waveforms. A common disturbance can trigger both receivers. The 100 ms search window also limits the lags you can observe among these additions. Assistance requires the default picker settings. The separate `--max-delay-ms` option controls which pairs the CSV labels.
 
+### Score two receivers together
+
+The experimental [pair classifier](scripts/processing/hammer_pair_cnn.py) assigns a review score to a waveform window. It leaves arrival times unchanged. With the CNN dependencies installed and a locally trained pair classifier, run
+
+```python
+from fluvial_seismology.scripts.processing.hammer_pair_cnn import load_model
+from fluvial_seismology.scripts.processing.hammer_pair_review import score_recordings
+
+model = load_model("pair_model.safetensors")
+rows = score_recordings(model, "original.mseed", "calibration.mseed")
+```
+
+The [review function](scripts/processing/hammer_pair_review.py) uses the classical picker with receiver assistance enabled, excludes the outer three seconds of the shared interval and pairs proposals within 100 ms. It returns every eligible row with a `score` and the window center in `center_ns`. Both receivers in a pair share one score. A singleton uses a window centered on its own pick. Use the same input order and file requirements as the classical command.
+
+In a retrospective N10–N13 test, each recording was scored by three models fitted on the other three recordings. Averaging their scores and retaining scores of 0.5 or higher gave 559 of 604 saved marks within 100 ms, compared with 548 for the classical picker. The filter lost four existing matches. When limited to 790 receiver rows, ranking by signal strength and ranking by CNN score each recovered 565 marks. Keep the classical default. The scores measure resemblance to the training examples and cannot confirm hammer strikes.
+
+See [training and interpretation](../docs/getting_started.md#train-a-two-receiver-classifier) for the input format and limitations.
+
 ### Compare the classical picker with a timing CNN
 
 Follow the [local setup and training guide](../docs/getting_started.md#pick-hammer-arrivals-locally) to run the three numbered notebooks. Each opens with saved synthetic plots. To use your own files, edit the first code cell and run the notebook from the top. The [CNN](scripts/processing/hammer_cnn.py) receives 801 raw samples around each classical trigger. Four convolution layers look for local changes in the waveform. A final layer assigns one score per millisecond from 200 ms before to 200 ms after the trigger. The highest score proposes a receiver arrival. The classical detector still controls which events are considered.
