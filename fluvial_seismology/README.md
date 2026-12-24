@@ -30,7 +30,7 @@ Use these workflows to prepare seismic waveforms, compare instrument and hammer 
 ## Run the Python river example
 
 The [river notebook](notebooks/modelling/river_spectra.ipynb) uses the
-PyEnvSeis 0.1.0a3 preview, imported as `fluvialseis`. From this repository's
+PyEnvSeis 0.1.0a4 preview, imported as `fluvialseis`. From this repository's
 root, install it in your notebook environment. Adjust the path if the
 PyEnvSeis checkout has a different name or location.
 
@@ -40,9 +40,17 @@ python -m pip install ../FluvialSeis matplotlib jupyterlab
 
 Run all cells to reproduce the synthetic example. For local MiniSEED files,
 also run `python -m pip install "../FluvialSeis[miniseed]"`. Set each path
-and its confirmed units in the first code cell. The two station clips are
-independent. Time-series plots use a separate continuous record. The
-station 2416 observations and calibration remain unverified.
+and its units in the first code cell. Use `station_2416_clips` for the two
+separate example spectra. For the time series, `station_2416_continuous`
+accepts one MiniSEED file, a ZIP or a folder of MiniSEED files and ZIPs.
+Review the UTC segment list. The longest segment is selected by default.
+Set `station_2416_segment_index` to choose another. Gaps stay separate.
+
+The two station 2416 spectra reproduced the example's numerical calculation
+under its assumed µm/s conversion. Choose `historical_um/s` only to replay
+that assumption. Absolute calibration and the source of the vibrations
+remain unverified. The final figure compares relative band levels using
+every complete ten-minute interval. Keep field outputs local.
 
 ## Scripts
 
