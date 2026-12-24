@@ -167,6 +167,37 @@ Follow the [local setup and training guide](../docs/getting_started.md#pick-hamm
 
 The pilot compared the methods on complete recordings as well as individual windows. The CNN came close to more saved marks within 100 ms, but fewer picks landed within 5 ms. The classical picker remains the default. The saved marks were provisional and the pilot used only two recording groups. Review new recordings independently before using these proposals to estimate travel times.
 
+### Train the experimental first-motion CNN
+
+The experimental [first-motion CNN](scripts/processing/hammer_first_motion.py) estimates an arrival time for the first trace in a window. With two synchronized traces, the second provides context. Exchange their order to time the other receiver. The default picker still runs independently.
+
+Split by recording before extracting windows. For each training trigger, supply 881 samples at 1 kHz centered on that trigger, including 40 samples on each side for random shifts. Use shape (examples, channels, samples). A label of 200 means motion started at the trigger. For a reviewed interval pass the first and last plausible indices, at most 10 ms apart. Exclude unresolved windows. For a point target or interval, add the signed offset in milliseconds to 200. If you have reviewed absences, encode those as 401 for both bounds and enable `allow_null=True`. Missing marks alone cannot establish absence.
+
+```python
+from fluvial_seismology.scripts.processing.hammer_first_motion import fit_first_motion
+
+# Use CPU tensors from training recordings only. Equal bounds give a point target.
+# Divide each event's weight across its receivers and repeated triggers.
+model, losses = fit_first_motion(windows, earliest, latest, weights, seed=11)
+# At inference the model takes 801 samples centered on each new trigger.
+offset_ms = model(new_windows).argmax(dim=1) - 200
+```
+
+### Try selective hybrid timing
+
+Use the experimental hybrid before applying the spacing rule. Pass one trigger-centered window per proposal in the same order. The first channel must be the receiver being timed. The hybrid keeps the classical time unless the CNN places at least half its probability within 5 ms of its peak and the local AIC estimate agrees within 8 ms. Resolved onsets must also differ from the CNN estimate by at least 15 ms. A null prediction leaves the proposal unchanged.
+
+```python
+from fluvial_seismology.scripts.processing.hammer_first_motion import retime_hybrid
+
+# Use [model] for one trained timer or supply several models from the same fold.
+hybrid = retime_hybrid(proposals, new_windows, [model])
+# Compare AIC timing on exactly the same selection.
+control = retime_hybrid(proposals, new_windows, [model], timer="aic")
+```
+
+Across four previously studied recordings, the classical picker placed both arrivals within 5 ms of the saved marks for 147 of 272 uniquely paired events. Replacing every eligible time with the single-trace CNN gave 103 pairs. The two-trace version gave 38. Selectively using the single-trace estimate gave 151, while a local variance change estimate on the same selection gave 152. The selection used both methods. These comparisons measure agreement with provisional marks. They do not establish strike identity or accuracy on an independent field session.
+
 ### Review hammer arrival pairs
 
 For the manual notebooks, confirm the two marker lists and the distance list refer to the same strikes in the same order before enabling `shot_order_reviewed`. Equal file lengths alone cannot detect a shifted pairing. In the R experiment, use `max_first_arrival_delay_s` only when geometry, clock alignment, and the expected travel times support a bound. The notebook proposes mutually unique pairs within that bound and leaves missing or ambiguous picks blank. Review the proposals against the field log before interpreting a velocity.

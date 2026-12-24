@@ -37,13 +37,13 @@ def corroborated_offsets(
     proposal: Proposal, cnn_ms: int | None, aic_ms: int | None,
 ) -> tuple[int, int] | None:
     """Return the two alternate offsets on a common, waveform-supported mask."""
-    if proposal.status not in ("onset", "unresolved") or cnn_ms is None or aic_ms is None:
+    if proposal.status not in ("onset", "assisted_onset", "unresolved") or cnn_ms is None or aic_ms is None:
         return None
     if not (-200 <= cnn_ms <= 200 and -200 <= aic_ms <= 200):
         return None
     if abs(cnn_ms - aic_ms) > 8:
         return None
     classical_ms = proposal.sample - proposal.trigger
-    if proposal.status == "onset" and abs(cnn_ms - classical_ms) < 15:
+    if proposal.status != "unresolved" and abs(cnn_ms - classical_ms) < 15:
         return None
     return cnn_ms, aic_ms
